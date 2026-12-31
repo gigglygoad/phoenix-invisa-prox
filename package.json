@@ -1,0 +1,12 @@
+{
+  "name": "phoenix-os-invisa-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Phoenix OS demo with a restricted Invisa Proxy backend",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

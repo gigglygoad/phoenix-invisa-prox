@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phoenix OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #020617;
+        }
+
+        #desktop-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #starfield {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            background: radial-gradient(circle at bottom, #0f172a 0%, #020617 100%);
+        }
+
+        .desktop-area {
+            flex-grow: 1;
+            position: relative;
+            z-index: 10;
+            padding: 1rem;
+        }
+
+        .window {
+            position: absolute;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 0.75rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-width: 320px;
+            min-height: 220px;
+            transition: transform 0.18s ease, opacity 0.18s ease;
+        }
+
+        .window.minimized {
+            transform: scale(0.85) translateY(100vh);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .window.maximized {
+            top: 0 !important;
+            left: 0 !important;
+            width: 100% !important;
+            height: calc(100% - 3rem) !important;
+            border-radius: 0;
+            border: none;
+        }
+
+        .window-header {
+            background: rgba(30, 41, 59, 0.85);
+            padding: 0.5rem 0.9rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: grab;
+            user-select: none;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .window-header:active {
+            cursor: grabbing;
+        }
+
+        .window-content {
+            flex-grow: 1;
+            padding: 0.85rem;
+            overflow: auto;
+            color: #e2e8f0;
+        }
+
+        .taskbar {
+            height: 3rem;
+            background: rgba(2, 6, 23, 0.88);
+            backdrop-filter: blur(16px);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            padding: 0 1rem;
+            justify-content: space-between;
+        }
+
+        .start-menu {
+            position: absolute;
+            bottom: 3.5rem;
+            left: 0.5rem;
+            width: 320px;
+            background: rgba(15, 23, 42, 0.94);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 0.75rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
+            padding: 1rem;
+            display: none;
+            z-index: 60;
+            color: white;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .start-menu.active {
+            display: flex;
+            animation: slideUp 0.18s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .desktop-icon {
+            width: 88px;
+            padding: 0.55rem;
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: background 0.15s;
+            margin: 0.35rem;
+            color: #f8fafc;
+            text-align: center;
+            vertical-align: top;
+        }
+
+        .desktop-icon:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .desktop-icon i {
+            font-size: 2.25rem;
+            margin-bottom: 0.45rem;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+            color: #38bdf8;
+        }
+
+        .desktop-icon span {
+            font-size: 0.8rem;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.85);
+            font-weight: 500;
+        }
+
+        .taskbar-btn {
+            padding: 0.45rem 0.65rem;
+            border-radius: 0.5rem;
+            transition: all 0.15s;
+            cursor: pointer;
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            font-size: 0.85rem;
+        }
+
+        .taskbar-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #f8fafc;
+        }
+
+        .taskbar-btn.active {
+            background: rgba(56, 189, 248, 0.2);
+            color: #38bdf8;
+            box-shadow: inset 0 -2px 0 #38bdf8;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        /* --- Playful 5s Boot Overlay --- */
+        #boot-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+            overflow: hidden;
+            transition: opacity 0.35s ease;
+        }
+        #boot-overlay.done {
+            opacity: 0;
+            pointer-events: none;
+        }
+        #boot-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        #boot-skip {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            z-index: 101;
+            background: rgba(15, 23, 42, 0.75);
+            color: #cbd5e1;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        #boot-skip:hover {
+            background: rgba(249, 115, 22, 0.22);
+            border-color: rgba(249, 115, 22, 0.65);
+            color: #fff;
+        }
+        #boot-label {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 101;
+            color: rgba(226, 232, 240, 0.85);
+            font-size: 12px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            pointer-events: none;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+        }
+    </style>
+</head>
+<body>
+
+<div id="boot-overlay" aria-hidden="true">
+    <canvas id="boot-canvas"></canvas>
+    <div id="boot-label">Booting Phoenix OS...</div>
+    <button id="boot-skip" type="button" onclick="skipBootAnimation()">Skip</button>
+</div>
+
+<div id="desktop-container">
+    <canvas id="starfield"></canvas>
+
+    <div class="desktop-area" id="desktop"></div>
+
+    <div id="windows-container"></div>
+
+    <div class="taskbar">
+        <div class="flex items-center gap-2" id="taskbar-left">
+            <button id="start-btn" class="taskbar-btn text-orange-400 hover:text-orange-300" title="Start Menu">
+                <i class="fa-brands fa-phoenix-framework text-xl"></i>
+            </button>
+            <div class="h-6 w-px bg-slate-700 mx-1"></div>
+            <div id="open-apps-container" class="flex gap-1 overflow-x-auto"></div>
+        </div>
+
+        <div class="flex items-center gap-4 text-slate-300 text-sm">
+            <div class="hidden sm:flex items-center gap-3">
+                <i class="fa-solid fa-shield-halved text-orange-400" title="Invisa Proxy Ready"></i>
+                <i class="fa-solid fa-wifi"></i>
+                <i class="fa-solid fa-volume-high"></i>
+            </div>
+            <div id="clock" class="hover:bg-white/10 px-2 py-1 rounded cursor-pointer transition-colors font-medium">
+                12:00 PM
+            </div>
+        </div>
+    </div>
+
+    <!-- Start Menu -->
+    <div id="start-menu" class="start-menu">
+        <div class="flex items-center gap-3 pb-3 border-b border-slate-700">
+            <div class="w-11 h-11 bg-gradient-to-tr from-orange-500 to-amber-500 rounded-full flex items-center justify-center shadow-lg">
+                <i class="fa-solid fa-fire text-lg text-slate-950"></i>
+            </div>
+            <div>
+                <h3 class="font-bold text-base text-white">Guest User</h3>
+                <p class="text-xs text-slate-400">Phoenix OS · Invisa Edition</p>
+            </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2" id="start-menu-grid"></div>
+        <div class="pt-2 border-t border-slate-700 flex justify-between items-center text-xs text-slate-400">
+            <span>phoenixes.biz</span>
+            <button onclick="closeAllWindows()" class="px-2 py-1 rounded hover:bg-red-500/20 text-slate-300 hover:text-red-400 transition-colors">
+                <i class="fa-solid fa-power-off mr-1"></i>Close All
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- Starfield Background ---
+    const canvas = document.getElementById('starfield');
+    const ctx = canvas.getContext('2d');
+    let stars = [];
+
+    function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    class Star {
+        constructor() {
+            this.x = Math.random() * canvas.width;
+            this.y = Math.random() * canvas.height;
+            this.size = Math.random() * 1.5;
+            this.baseAlpha = Math.random() * 0.8 + 0.2;
+            this.alpha = this.baseAlpha;
+            this.twinkleSpeed = Math.random() * 0.02 + 0.005;
+        }
+        draw() {
+            ctx.fillStyle = `rgba(255, 255, 255, ${this.alpha})`;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        update() {
+            this.alpha = this.baseAlpha + Math.sin(Date.now() * this.twinkleSpeed) * 0.3;
+            if (this.alpha < 0) this.alpha = 0;
+            this.draw();
+        }
+    }
+
+    function initStars() {
+        stars = [];
+        const numStars = Math.floor((window.innerWidth * window.innerHeight) / 3000);
+        for (let i = 0; i < numStars; i++) stars.push(new Star());
+    }
+
+    function animateStars() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        stars.forEach(star => star.update());
+        requestAnimationFrame(animateStars);
+    }
+    initStars();
+    animateStars();
+    window.addEventListener('resize', initStars);
+
+    // --- Clock ---
+    function updateClock() {
+        const now = new Date();
+        let hours = now.getHours();
+        const minutes = now.getMinutes().toString().padStart(2, '0');
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12 || 12;
+        document.getElementById('clock').innerText = `${hours}:${minutes} ${ampm}`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // --- Games Library ---
+    const gamesLibrary = [
+        {
+            id: 'lumin-hub',
+            name: 'Lumin Game Hub',
+            icon: 'fa-solid fa-fire',
+            color: 'text-orange-400',
+            type: 'builtin',
+            desc: 'Dark #0a0a0a LuminSDK portal',
+            srcdoc: `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#0a0a0a;color:#e2e8f0;font-family:sans-serif}</style></head><body><div id="games"></div><script src="https://cdn.jsdelivr.net/gh/luminsdk/script@latest/lumin.min.js"><\/script><script>if(window.Lumin){Lumin.init({container:'#games',theme:'dark',onReady:()=>console.log('LuminSDK ready'),onError:e=>console.error(e)});}<\/script></body></html>`
+        },
+        {
+            id: 'snake',
+            name: 'Snake',
+            icon: 'fa-solid fa-staff-snake',
+            color: 'text-emerald-400',
+            type: 'builtin',
+            desc: 'Classic arcade Snake (Offline)',
+            srcdoc: `<!DOCTYPE html><html><head><style>body{margin:0;background:#0f172a;color:#e2e8f0;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh}canvas{background:#020617;border:2px solid #38bdf8;border-radius:8px}.info{margin-bottom:8px;font-weight:bold}button{margin-top:8px;padding:6px 14px;background:#38bdf8;color:#020617;border:none;border-radius:6px;font-weight:bold;cursor:pointer}</style></head><body><div class="info">Score: <span id="score">0</span> <span id="msg" style="color:#f87171"></span></div><canvas id="c" width="380" height="380"></canvas><button onclick="reset()">Restart</button><script>const c=document.getElementById('c'),x=c.getContext('2d'),g=19;let s,f,d,nd,sc,loop;function reset(){s=[{x:9,y:9}];d={x:1,y:0};nd={x:1,y:0};sc=0;document.getElementById('score').textContent=0;document.getElementById('msg').textContent='';placeFood();clearInterval(loop);loop=setInterval(tick,110);}function placeFood(){f={x:Math.floor(Math.random()*20),y:Math.floor(Math.random()*20)};}function tick(){d=nd;const h={x:s[0].x+d.x,y:s[0].y+d.y};if(h.x<0||h.x>=20||h.y<0||h.y>=20||s.some(p=>p.x===h.x&&p.y===h.y)){clearInterval(loop);document.getElementById('msg').textContent='Game Over!';return;}s.unshift(h);if(h.x===f.x&&h.y===f.y){sc++;document.getElementById('score').textContent=sc;placeFood();}else s.pop();x.fillStyle='#020617';x.fillRect(0,0,380,380);x.fillStyle='#f43f5e';x.fillRect(f.x*g+2,f.y*g+2,g-4,g-4);s.forEach((p,i)=>{x.fillStyle=i===0?'#38bdf8':'#34d399';x.fillRect(p.x*g+1,p.y*g+1,g-2,g-2);});}window.addEventListener('keydown',e=>{if((e.key==='ArrowUp'||e.key==='w')&&d.y===0)nd={x:0,y:-1};if((e.key==='ArrowDown'||e.key==='s')&&d.y===0)nd={x:0,y:1};if((e.key==='ArrowLeft'||e.key==='a')&&d.x===0)nd={x:-1,y:0};if((e.key==='ArrowRight'||e.key==='d')&&d.x===0)nd={x:1,y:0};});reset();<\/script></body></html>`
+        },
+        {
+            id: 'flappy',
+            name: 'Flappy Star',
+            icon: 'fa-solid fa-feather-pointed',
+            color: 'text-amber-400',
+            type: 'builtin',
+            desc: 'Tap / Space to fly (Offline)',
+            srcdoc: `<!DOCTYPE html><html><head><style>body{margin:0;background:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;color:#fff;font-family:sans-serif}canvas{background:linear-gradient(#020617,#1e293b);border:2px solid #38bdf8;border-radius:8px;cursor:pointer}</style></head><body><canvas id="c" width="360" height="400"></canvas><script>const c=document.getElementById('c'),x=c.getContext('2d');let by,bv,pipes,sc,over,frame;function reset(){by=190;bv=0;pipes=[];sc=0;over=false;frame=0;}function jump(){if(over){reset();return;}bv=-6.5;}c.addEventListener('mousedown',jump);window.addEventListener('keydown',e=>{if(e.code==='Space')jump();});function loop(){frame++;x.clearRect(0,0,360,400);if(!over){bv+=0.35;by+=bv;if(frame%95===0){let top=40+Math.random()*170;pipes.push({x:360,top,gap:125,passed:false});}pipes.forEach(p=>{p.x-=2.5;if(!p.passed&&p.x+40<60){p.passed=true;sc++;}if(60+12>p.x&&60-12<p.x+40&&(by-12<p.top||by+12>p.top+p.gap))over=true;});pipes=pipes.filter(p=>p.x>-50);if(by>390||by<10)over=true;}x.fillStyle='#38bdf8';pipes.forEach(p=>{x.fillRect(p.x,0,40,p.top);x.fillRect(p.x,p.top+p.gap,40,400);});x.fillStyle='#fbbf24';x.beginPath();x.arc(60,by,12,0,Math.PI*2);x.fill();x.fillStyle='#fff';x.font='bold 24px sans-serif';x.fillText(sc,170,38);if(over){x.fillStyle='rgba(2,6,23,0.75)';x.fillRect(0,0,360,400);x.fillStyle='#f87171';x.font='bold 26px sans-serif';x.fillText('Game Over',110,190);x.fillStyle='#fff';x.font='15px sans-serif';x.fillText('Click to restart',125,222);}requestAnimationFrame(loop);}reset();loop();<\/script></body></html>`
+        }
+    ];
+
+    window.launchGame = function(gameId) {
+        const game = gamesLibrary.find(g => g.id === gameId);
+        if (!game) return;
+        openGamePlayer(game.name, game.type === 'builtin' ? null : game.url, game.type === 'builtin' ? game.srcdoc : null);
+    };
+
+    window.launchCustomGame = function() {
+        const input = document.getElementById('custom-game-url');
+        if (!input || !input.value.trim()) return;
+        let url = input.value.trim();
+        if (!/^https?:\/\/|^\.\/|^\/|^about:/.test(url)) url = 'https://' + url;
+        openGamePlayer('Custom Game', url, null);
+    };
+
+    function openGamePlayer(title, url, srcdoc) {
+        const gridView = document.getElementById('games-grid-view');
+        const playerView = document.getElementById('games-player-view');
+        const frameContainer = document.getElementById('game-frame-container');
+        const titleEl = document.getElementById('active-game-title');
+        if (!gridView || !playerView || !frameContainer) return;
+
+        titleEl.textContent = title;
+        frameContainer.innerHTML = '';
+        const iframe = document.createElement('iframe');
+        iframe.className = 'w-full h-full border-none bg-[#0a0a0a]';
+        iframe.setAttribute('allow', 'autoplay; fullscreen; gamepad');
+        if (srcdoc) iframe.srcdoc = srcdoc;
+        else iframe.src = url;
+        frameContainer.appendChild(iframe);
+
+        gridView.classList.add('hidden');
+        playerView.classList.remove('hidden');
+        playerView.classList.add('flex');
+    }
+
+    window.closeGamePlayer = function() {
+        const gridView = document.getElementById('games-grid-view');
+        const playerView = document.getElementById('games-player-view');
+        const frameContainer = document.getElementById('game-frame-container');
+        if (frameContainer) frameContainer.innerHTML = '';
+        if (playerView) { playerView.classList.add('hidden'); playerView.classList.remove('flex'); }
+        if (gridView) gridView.classList.remove('hidden');
+    };
+
+    function buildGamesAppContent() {
+        const cards = gamesLibrary.map(g => `
+            <div onclick="launchGame('${g.id}')" class="bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 hover:border-orange-400/60 rounded-xl p-4 cursor-pointer transition-all flex flex-col items-center text-center gap-2 group">
+                <div class="w-12 h-12 rounded-lg bg-slate-900 flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <i class="${g.icon} text-2xl ${g.color}"></i>
+                </div>
+                <div class="font-semibold text-white text-sm">${g.name}</div>
+                <div class="text-xs text-slate-400">${g.desc}</div>
+            </div>
+        `).join('');
+
+        return `
+            <div class="flex flex-col h-full">
+                <div id="games-grid-view" class="flex flex-col h-full gap-4 overflow-y-auto pr-1">
+                    <div class="bg-slate-800/70 border border-slate-700 rounded-lg p-3 flex flex-wrap gap-2 items-center">
+                        <span class="text-xs font-semibold text-slate-300 uppercase tracking-wide mr-1">
+                            <i class="fa-solid fa-link text-orange-400 mr-1"></i> Load URL / Local Game:
+                        </span>
+                        <input type="text" id="custom-game-url" placeholder="https://... or ./games/2048/index.html"
+                               onkeydown="if(event.key==='Enter') launchCustomGame()"
+                               class="flex-grow min-w-[200px] bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-sm text-white outline-none focus:border-orange-400">
+                        <button onclick="launchCustomGame()" class="bg-orange-500 hover:bg-orange-400 text-slate-950 font-semibold px-3 py-1.5 rounded text-sm transition-colors">Play</button>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">${cards}</div>
+                </div>
+                <div id="games-player-view" class="hidden flex-col h-full w-full">
+                    <div class="flex items-center justify-between bg-slate-800 px-3 py-2 rounded-t-lg border border-slate-700 border-b-0">
+                        <div class="flex items-center gap-3">
+                            <button onclick="closeGamePlayer()" class="bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1 rounded text-xs font-medium">
+                                <i class="fa-solid fa-arrow-left mr-1"></i>Library
+                            </button>
+                            <span id="active-game-title" class="font-semibold text-sm text-white">Game</span>
+                        </div>
+                        <button onclick="const f=document.querySelector('#game-frame-container iframe');if(f){if(f.srcdoc)f.srcdoc=f.srcdoc;else f.src=f.src;}" class="text-slate-300 hover:text-white text-xs px-2 py-1 rounded hover:bg-white/10">
+                            <i class="fa-solid fa-rotate-right"></i> Reload
+                        </button>
+                    </div>
+                    <div id="game-frame-container" class="flex-grow w-full border border-slate-700 rounded-b-lg overflow-hidden bg-[#0a0a0a]"></div>
+                </div>
+            </div>
+        `;
+    }
+
+    // Check whether the same-origin Invisa backend is running.
+    async function checkInvisaBackend() {
+        const status = document.getElementById('invisa-status');
+        if (!status) return;
+        try {
+            const response = await fetch('/health', { cache: 'no-store' });
+            const data = await response.json();
+            if (!response.ok || !data.ok) throw new Error('Backend unavailable');
+            status.textContent = `Proxy ready · ${data.allowedHosts.length} approved sites`;
+            status.className = 'ml-auto text-emerald-300';
+        } catch {
+            status.textContent = 'Backend offline · start the Replit server';
+            status.className = 'ml-auto text-rose-300';
+        }
+    }
+    window.addEventListener('load', checkInvisaBackend);
+
+    // --- Invisa Proxy Browser State ---
+    const invisaState = {
+        history: [],
+        index: -1,
+        enabled: true,
+        prefix: '/proxy?url='
+    };
+
+    function buildProxiedUrl(rawUrl) {
+        let target = rawUrl.trim();
+        if (!target) return '';
+        if (!/^https?:\/\//i.test(target)) target = 'https://' + target;
+        if (!invisaState.enabled) return target;
+        const prefix = invisaState.prefix.trim() || '/proxy?url=';
+        if (prefix.endsWith('/uv/')) return prefix + encodeURIComponent(target);
+        return prefix + encodeURIComponent(target);
+    }
+
+    window.invisaGo = function(rawUrl, recordHistory = true) {
+        const input = document.getElementById('invisa-url');
+        const frame = document.getElementById('invisa-frame');
+        const home = document.getElementById('invisa-home');
+        const fallback = document.getElementById('invisa-newtab');
+        const status = document.getElementById('invisa-status');
+        const val = (rawUrl ?? input?.value ?? '').trim();
+        if (!val) return;
+
+        const normalized = /^https?:\/\//i.test(val) ? val : 'https://' + val;
+        if (input) input.value = normalized;
+        if (fallback) fallback.href = normalized;
+
+        if (recordHistory) {
+            invisaState.history = invisaState.history.slice(0, invisaState.index + 1);
+            invisaState.history.push(normalized);
+            invisaState.index = invisaState.history.length - 1;
+        }
+
+        if (home) home.classList.add('hidden');
+        if (frame) {
+            frame.classList.remove('hidden');
+            frame.src = buildProxiedUrl(normalized);
+        }
+        if (status) {
+            status.textContent = invisaState.enabled ? `Routing via ${invisaState.prefix}` : 'Direct mode (Proxy OFF)';
+        }
+    };
+
+    window.invisaHome = function() {
+        const frame = document.getElementById('invisa-frame');
+        const home = document.getElementById('invisa-home');
+        if (frame) { frame.src = 'about:blank'; frame.classList.add('hidden'); }
+        if (home) home.classList.remove('hidden');
+    };
+
+    window.invisaBack = function() {
+        if (invisaState.index > 0) {
+            invisaState.index--;
+            window.invisaGo(invisaState.history[invisaState.index], false);
+        }
+    };
+
+    window.invisaForward = function() {
+        if (invisaState.index < invisaState.history.length - 1) {
+            invisaState.index++;
+            window.invisaGo(invisaState.history[invisaState.index], false);
+        }
+    };
+
+    window.invisaReload = function() {
+        const frame = document.getElementById('invisa-frame');
+        if (frame && !frame.classList.contains('hidden')) frame.src = frame.src;
+    };
+
+    window.invisaToggleProxy = function() {
+        invisaState.enabled = !invisaState.enabled;
+        const btn = document.getElementById('invisa-toggle');
+        if (btn) {
+            btn.textContent = invisaState.enabled ? 'Proxy: ON' : 'Proxy: OFF';
+            btn.className = invisaState.enabled
+                ? 'px-2.5 py-1 rounded text-xs font-semibold bg-orange-500 text-slate-950 cursor-pointer'
+                : 'px-2.5 py-1 rounded text-xs font-semibold bg-slate-700 text-slate-200 cursor-pointer';
+        }
+        if (invisaState.index >= 0) window.invisaGo(invisaState.history[invisaState.index], false);
+    };
+
+    window.invisaSetPrefix = function(val) {
+        invisaState.prefix = val;
+    };
+
+    // --- Calculator, Notes & Tab Cloaking ---
+    window.calcAppend = val => { const d = document.getElementById('calc-display'); if (d) d.value += val; };
+    window.calcClear = () => { const d = document.getElementById('calc-display'); if (d) d.value = ''; };
+    window.calcEval = () => {
+        const d = document.getElementById('calc-display');
+        if (!d) return;
+        try { d.value = String(new Function('return ' + d.value)()); }
+        catch { d.value = 'Error'; }
+    };
+    window.saveNotes = val => localStorage.setItem('phoenix_notes', val);
+    window.initNotes = () => {
+        const n = document.getElementById('notes-app-text');
+        if (n) n.value = localStorage.getItem('phoenix_notes') || '';
+    };
+
+    const defaultTitle = document.title;
+    function setFavicon(url) {
+        let link = document.querySelector("link[rel~='icon']");
+        if (!link) {
+            link = document.createElement('link');
+            link.rel = 'icon';
+            document.head.appendChild(link);
+        }
+        link.href = url;
+    }
+    window.setTabCloak = (title, iconUrl) => {
+        document.title = title;
+        if (iconUrl) setFavicon(iconUrl);
+    };
+    window.resetTabCloak = () => { document.title = defaultTitle; };
+    window.applyCustomCloak = () => {
+        const t = document.getElementById('cloak-title')?.value.trim();
+        const i = document.getElementById('cloak-icon')?.value.trim();
+        if (t) document.title = t;
+        if (i) setFavicon(i);
+    };
+
+    // --- Cloud Gaming Library ---
+    const cloudServices = [
+        {
+            id: 'gfn',
+            name: 'GeForce NOW',
+            icon: 'fa-solid fa-bolt',
+            color: 'text-emerald-400',
+            badge: 'Free Tier Available',
+            desc: 'Stream PC games you own from Steam, Epic, and Ubisoft in up to 4K.',
+            url: 'https://play.geforcenow.com'
+        },
+        {
+            id: 'xcloud',
+            name: 'Xbox Cloud Gaming',
+            icon: 'fa-brands fa-xbox',
+            color: 'text-green-400',
+            badge: 'Game Pass',
+            desc: 'Play hundreds of Xbox console games directly in your browser.',
+            url: 'https://www.xbox.com/play'
+        },
+        {
+            id: 'luna',
+            name: 'Amazon Luna',
+            icon: 'fa-solid fa-moon',
+            color: 'text-purple-400',
+            badge: 'Prime Included',
+            desc: 'Instant cloud gaming with rotating free games for Prime members.',
+            url: 'https://luna.amazon.com'
+        },
+        {
+            id: 'boosteroid',
+            name: 'Boosteroid',
+            icon: 'fa-solid fa-rocket',
+            color: 'text-sky-400',
+            badge: 'High Performance',
+            desc: 'Browser-based cloud PC gaming supporting major digital storefronts.',
+            url: 'https://cloud.boosteroid.com'
+        },
+        {
+            id: 'shadow',
+            name: 'Shadow PC',
+            icon: 'fa-solid fa-desktop',
+            color: 'text-indigo-400',
+            badge: 'Full Cloud PC',
+            desc: 'Access a full Windows gaming PC from anywhere via the web.',
+            url: 'https://pc.shadow.tech'
+        }
+    ];
+
+    window.launchCloudEmbed = function(title, url) {
+        const hubView = document.getElementById('cloud-hub-view');
+        const playerView = document.getElementById('cloud-player-view');
+        const frame = document.getElementById('cloud-frame');
+        const titleEl = document.getElementById('cloud-active-title');
+        const fallbackEl = document.getElementById('cloud-fallback-link');
+        if (!hubView || !playerView || !frame) return;
+
+        const normalizedUrl = /^https?:\/\//i.test(url.trim()) ? url.trim() : 'https://' + url.trim();
+        const routedUrl = buildProxiedUrl(normalizedUrl);
+
+        titleEl.textContent = title;
+        fallbackEl.href = normalizedUrl;
+        frame.dataset.rawUrl = normalizedUrl;
+        frame.src = routedUrl;
+        updateCloudProxyIndicator(normalizedUrl, routedUrl);
+
+        hubView.classList.add('hidden');
+        playerView.classList.remove('hidden');
+        playerView.classList.add('flex');
+    };
+
+    function updateCloudProxyIndicator(rawUrl, routedUrl) {
+        const statusEl = document.getElementById('cloud-proxy-status');
+        const toggleBtn = document.getElementById('cloud-proxy-toggle');
+        if (statusEl) {
+            if (invisaState.enabled) {
+                statusEl.textContent = `Invisa Proxy ON (${invisaState.prefix})`;
+                statusEl.className = 'text-[11px] font-medium px-2 py-0.5 rounded bg-orange-500/15 border border-orange-500/40 text-orange-300';
+            } else {
+                statusEl.textContent = 'Direct Mode (Proxy OFF)';
+                statusEl.className = 'text-[11px] font-medium px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300';
+            }
+            if (rawUrl && routedUrl) statusEl.title = `Embed target: ${routedUrl}`;
+        }
+        if (toggleBtn) {
+            toggleBtn.textContent = invisaState.enabled ? 'Proxy: ON' : 'Proxy: OFF';
+            toggleBtn.className = invisaState.enabled
+                ? 'px-2 py-1 rounded text-xs font-semibold bg-orange-500 hover:bg-orange-400 text-slate-950 transition-colors cursor-pointer'
+                : 'px-2 py-1 rounded text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors cursor-pointer';
+        }
+    }
+
+    window.toggleCloudProxy = function() {
+        window.invisaToggleProxy();
+        const frame = document.getElementById('cloud-frame');
+        const rawUrl = frame?.dataset?.rawUrl;
+        if (frame && rawUrl && !frame.closest('#cloud-player-view')?.classList.contains('hidden')) {
+            const routedUrl = buildProxiedUrl(rawUrl);
+            frame.src = routedUrl;
+            updateCloudProxyIndicator(rawUrl, routedUrl);
+        } else {
+            updateCloudProxyIndicator();
+        }
+    };
+
+    window.launchCustomCloud = function(mode) {
+        const input = document.getElementById('custom-cloud-url');
+        if (!input || !input.value.trim()) return;
+        let url = input.value.trim();
+        if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+
+        if (mode === 'tab') {
+            window.open(url, '_blank', 'noopener,noreferrer');
+        } else {
+            window.launchCloudEmbed('Custom Cloud Service', url);
+        }
+    };
+
+    window.closeCloudEmbed = function() {
+        const hubView = document.getElementById('cloud-hub-view');
+        const playerView = document.getElementById('cloud-player-view');
+        const frame = document.getElementById('cloud-frame');
+        if (frame) { frame.src = 'about:blank'; delete frame.dataset.rawUrl; }
+        if (playerView) {
+            playerView.classList.add('hidden');
+            playerView.classList.remove('flex');
+        }
+        if (hubView) hubView.classList.remove('hidden');
+    };
+
+    function buildCloudGamingContent() {
+        const cards = cloudServices.map(s => `
+            <div class="bg-[#0a0a0a] border border-slate-800 hover:border-cyan-500/50 rounded-xl p-4 flex flex-col justify-between gap-3 transition-all">
+                <div class="space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="w-10 h-10 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center shrink-0">
+                            <i class="${s.icon} text-xl ${s.color}"></i>
+                        </div>
+                        <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-slate-300">${s.badge}</span>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-white text-sm">${s.name}</h3>
+                        <p class="text-xs text-slate-400 mt-1 leading-relaxed">${s.desc}</p>
+                    </div>
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <a href="${s.url}" target="_blank" rel="noopener noreferrer"
+                       class="flex-1 text-center bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold px-2.5 py-1.5 rounded-lg text-xs transition-colors">
+                        <i class="fa-solid fa-up-right-from-square mr-1"></i>New Tab
+                    </a>
+                    <button onclick="launchCloudEmbed('${s.name.replace(/'/g, "\\'")}', '${s.url}')"
+                            class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium px-2.5 py-1.5 rounded-lg text-xs transition-colors">
+                        Try Embed
+                    </button>
+                </div>
+            </div>
+        `).join('');
+
+        return `
+            <div class="flex flex-col h-full bg-slate-950 rounded-lg border border-slate-800 p-3 overflow-hidden">
+                <div id="cloud-hub-view" class="flex flex-col h-full gap-3 overflow-y-auto pr-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center">
+                                <i class="fa-solid fa-cloud text-cyan-400"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base font-bold text-white leading-tight">Cloud Gaming Hub</h2>
+                                <p class="text-xs text-slate-400">Stream AAA titles with zero downloads.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="cloud-proxy-status" class="text-[11px] font-medium px-2 py-0.5 rounded bg-orange-500/15 border border-orange-500/40 text-orange-300">Invisa Proxy ON (/proxy?url=)</span>
+                            <button id="cloud-proxy-toggle" onclick="toggleCloudProxy()" class="px-2 py-1 rounded text-xs font-semibold bg-orange-500 hover:bg-orange-400 text-slate-950 transition-colors cursor-pointer">Proxy: ON</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2 text-xs text-amber-200 flex items-start gap-2">
+                        <i class="fa-solid fa-circle-info mt-0.5 text-amber-400"></i>
+                        <span><strong>Try Embed</strong> routes through Invisa Proxy when enabled (and direct when OFF). Most cloud gaming services still block framing or WebRTC inside embeds, so <strong>New Tab</strong> remains the most reliable fallback.</span>
+                    </div>
+
+                    <div class="bg-[#0a0a0a] border border-slate-800 rounded-lg p-3 flex flex-wrap gap-2 items-center">
+                        <span class="text-xs font-semibold text-slate-300 uppercase tracking-wide">
+                            <i class="fa-solid fa-link text-cyan-400 mr-1"></i> Custom URL:
+                        </span>
+                        <input type="text" id="custom-cloud-url" placeholder="https://play.geforcenow.com"
+                               onkeydown="if(event.key==='Enter') launchCustomCloud('tab')"
+                               class="flex-grow min-w-[180px] bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white outline-none focus:border-cyan-400">
+                        <button onclick="launchCustomCloud('tab')" class="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold px-3 py-1.5 rounded text-xs transition-colors">
+                            New Tab
+                        </button>
+                        <button onclick="launchCustomCloud('embed')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium px-3 py-1.5 rounded text-xs transition-colors">
+                            Try Embed
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pb-1">
+                        ${cards}
+                    </div>
+                </div>
+
+                <div id="cloud-player-view" class="hidden flex-col h-full w-full">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 px-3 py-2 rounded-t-lg border border-slate-800 border-b-0">
+                        <div class="flex items-center gap-2.5">
+                            <button onclick="closeCloudEmbed()" class="bg-slate-800 hover:bg-slate-700 text-white px-2.5 py-1 rounded text-xs font-medium transition-colors">
+                                <i class="fa-solid fa-arrow-left mr-1"></i>Back to Hub
+                            </button>
+                            <span id="cloud-active-title" class="font-semibold text-sm text-white">Cloud Service</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="toggleCloudProxy()" class="text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-orange-300 border border-slate-700 transition-colors">
+                                Toggle Proxy
+                            </button>
+                            <button onclick="const f=document.getElementById('cloud-frame');if(f&&f.dataset.rawUrl){f.src=buildProxiedUrl(f.dataset.rawUrl);}" class="text-slate-300 hover:text-white text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 transition-colors">
+                                <i class="fa-solid fa-rotate-right mr-1"></i>Reload
+                            </button>
+                            <a id="cloud-fallback-link" href="#" target="_blank" rel="noopener noreferrer" class="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs px-2.5 py-1 rounded transition-colors">
+                                <i class="fa-solid fa-up-right-from-square mr-1"></i>Open in New Tab
+                            </a>
+                        </div>
+                    </div>
+                    <iframe id="cloud-frame" class="flex-grow w-full border border-slate-800 rounded-b-lg bg-[#0a0a0a]" allow="autoplay; fullscreen; gamepad; microphone" allowfullscreen></iframe>
+                </div>
+            </div>
+        `;
+    }
+
+    // --- Apps ---
+    const apps = [
+        {
+            id: 'invisa',
+            name: 'Invisa Proxy',
+            icon: 'fa-solid fa-user-secret',
+            width: 860,
+            height: 560,
+            content: `
+                <div class="flex flex-col h-full bg-slate-950 rounded-lg border border-slate-800 overflow-hidden">
+                    <div class="bg-slate-900 p-2 flex flex-wrap gap-2 items-center border-b border-slate-800">
+                        <button onclick="invisaBack()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs" title="Back"><i class="fa-solid fa-arrow-left"></i></button>
+                        <button onclick="invisaForward()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs" title="Forward"><i class="fa-solid fa-arrow-right"></i></button>
+                        <button onclick="invisaReload()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs" title="Reload"><i class="fa-solid fa-rotate-right"></i></button>
+                        <button onclick="invisaHome()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs" title="Home"><i class="fa-solid fa-house"></i></button>
+                        <input id="invisa-url" type="text" value="https://en.wikipedia.org" onkeydown="if(event.key==='Enter') invisaGo()" class="flex-grow min-w-[180px] bg-slate-950 border border-slate-700 rounded px-3 py-1 text-sm text-white outline-none focus:border-orange-400">
+                        <button onclick="invisaGo()" class="px-3 py-1 rounded bg-orange-500 hover:bg-orange-400 text-slate-950 text-xs font-semibold">Go</button>
+                        <button id="invisa-toggle" onclick="invisaToggleProxy()" class="px-2.5 py-1 rounded text-xs font-semibold bg-orange-500 text-slate-950 cursor-pointer">Proxy: ON</button>
+                        <a id="invisa-newtab" href="https://en.wikipedia.org" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">New Tab</a>
+                    </div>
+                    <div class="bg-slate-900/70 px-3 py-1.5 border-b border-slate-800 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                        <span>Proxy endpoint:</span>
+                        <input type="text" value="/proxy?url=" onchange="invisaSetPrefix(this.value)" class="bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-slate-200 w-36">
+                        <span id="invisa-status" class="ml-auto text-orange-300">Checking proxy…</span>
+                    </div>
+                    <div class="relative flex-grow bg-[#0a0a0a]">
+                        <div id="invisa-home" class="h-full flex flex-col items-center justify-center p-6 text-center gap-5">
+                            <div>
+                                <div class="text-2xl font-bold text-white">Invisa <span class="text-orange-400">Proxy</span></div>
+                                <p class="text-sm text-slate-400 mt-1">Phoenix OS browser with a private, allowlisted proxy backend and direct fallback.</p>
+                            </div>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 w-full max-w-lg">
+                                <button onclick="invisaGo('https://en.wikipedia.org')" class="p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-orange-400/60 text-sm text-slate-200">Wikipedia</button>
+                                <button onclick="invisaGo('https://play2048.co/')" class="p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-orange-400/60 text-sm text-slate-200">2048</button>
+                                <button onclick="invisaGo('https://aether.com')" class="p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-orange-400/60 text-sm text-slate-200">Aether</button>
+                            </div>
+                        </div>
+                        <iframe id="invisa-frame" class="hidden w-full h-full border-none bg-white" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" allowfullscreen></iframe>
+                    </div>
+                </div>
+            `
+        },
+        {
+            id: 'games',
+            name: 'Games',
+            icon: 'fa-solid fa-gamepad',
+            width: 820,
+            height: 580,
+            content: buildGamesAppContent()
+        },
+        {
+            id: 'cloud-gaming',
+            name: 'Cloud Gaming',
+            icon: 'fa-solid fa-cloud',
+            iconColor: 'text-cyan-400',
+            width: 860,
+            height: 600,
+            content: buildCloudGamingContent()
+        },
+        {
+            id: 'calculator',
+            name: 'Calculator',
+            icon: 'fa-solid fa-calculator',
+            width: 320,
+            height: 400,
+            content: `
+                <div class="flex flex-col h-full bg-slate-800 rounded overflow-hidden">
+                    <input type="text" id="calc-display" class="w-full bg-slate-900 text-white text-right p-4 text-2xl outline-none font-mono" readonly placeholder="0">
+                    <div class="grid grid-cols-4 gap-1 p-2 flex-grow bg-slate-800">
+                        <button onclick="calcClear()" class="col-span-3 bg-red-500 hover:bg-red-600 text-white font-bold py-2 rounded">C</button>
+                        <button onclick="calcAppend('/')" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 rounded">/</button>
+                        <button onclick="calcAppend('7')" class="bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 rounded">7</button>
+                        <button onclick="calcAppend('8')" class="bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 rounded">8</button>
+                        <button onclick="calcAppend('9')" class="bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 rounded">9</button>
+                        <button onclick="calcAppend('*')" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 rounded">*</button>
+                        <button onclick="calcAppend('4')" class="bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 rounded">4</button>
+                        <button onclick="calcAppend('5')" class="bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 rounded">5</button>
+                        <button onclick="calcAppend('6')" class="bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 rounded">6</button>
+                        <button onclick="calcAppend('-')" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 rounded">-</button>
+                        <button onclick="calcAppend('1')" class="bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 rounded">1</button>
+                        <button onclick="calcAppend('2')" class="bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 rounded">2</button>
+                        <button onclick="calcAppend('3')" class="bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 rounded">3</button>
+                        <button onclick="calcAppend('+')" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 rounded">+</button>
+                        <button onclick="calcAppend('0')" class="col-span-2 bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 rounded">0</button>
+                        <button onclick="calcAppend('.')" class="bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 rounded">.</button>
+                        <button onclick="calcEval()" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 rounded">=</button>
+                    </div>
+                </div>
+            `
+        },
+        {
+            id: 'notes',
+            name: 'Notes',
+            icon: 'fa-regular fa-note-sticky',
+            width: 420,
+            height: 360,
+            content: `
+                <div class="flex flex-col h-full w-full bg-[#fdf6e3] rounded overflow-hidden">
+                    <div class="bg-[#eee8d5] text-slate-700 p-2 text-xs font-bold border-b border-[#ccc]">Notepad (Auto-saves)</div>
+                    <textarea id="notes-app-text" class="flex-grow bg-transparent text-slate-800 p-4 outline-none resize-none font-mono text-sm" oninput="saveNotes(this.value)" placeholder="Type your notes here..."></textarea>
+                </div>
+            `
+        },
+        {
+            id: 'settings',
+            name: 'Settings',
+            icon: 'fa-solid fa-gear',
+            width: 600,
+            height: 460,
+            content: `
+                <div class="flex h-full gap-4">
+                    <div class="w-1/3 border-r border-slate-700 pr-3 space-y-1 text-sm">
+                        <div class="p-2 bg-white/10 rounded text-white font-medium">Tab Cloaking</div>
+                        <div class="p-2 text-slate-400">Personalization</div>
+                        <div class="p-2 text-slate-400">System</div>
+                    </div>
+                    <div class="w-2/3 overflow-y-auto pr-1 space-y-4">
+                        <h2 class="text-lg font-semibold text-white">Tab Cloaking</h2>
+                        <div class="bg-slate-800 p-4 rounded-lg border border-slate-700">
+                            <h3 class="text-xs font-medium text-slate-300 mb-3 uppercase">Presets</h3>
+                            <div class="flex flex-wrap gap-2">
+                                <button onclick="setTabCloak('Google', 'https://www.google.com/favicon.ico')" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded text-sm">Google</button>
+                                <button onclick="setTabCloak('Classes', 'https://ssl.gstatic.com/classroom/favicon.png')" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded text-sm">Classroom</button>
+                                <button onclick="setTabCloak('My Drive - Google Drive', 'https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png')" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded text-sm">Drive</button>
+                                <button onclick="resetTabCloak()" class="px-3 py-1.5 bg-red-900/40 hover:bg-red-800/60 text-red-200 rounded text-sm border border-red-700/50 w-full mt-1">Reset to Default</button>
+                            </div>
+                        </div>
+                        <div class="bg-slate-800 p-4 rounded-lg border border-slate-700 space-y-3">
+                            <h3 class="text-xs font-medium text-slate-300 uppercase">Custom Cloak</h3>
+                            <input id="cloak-title" type="text" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-sm text-white" placeholder="Page Title">
+                            <input id="cloak-icon" type="text" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-sm text-white" placeholder="Favicon URL">
+                            <button onclick="applyCustomCloak()" class="w-full py-2 bg-orange-500 hover:bg-orange-400 text-slate-950 rounded text-sm font-semibold">Apply Custom</button>
+                        </div>
+                    </div>
+                </div>
+            `
+        }
+    ];
+
+    // --- Window Manager ---
+    const openWindows = new Map();
+    let zIndexCounter = 100;
+    const desktopEl = document.getElementById('desktop');
+    const startMenuGrid = document.getElementById('start-menu-grid');
+    const windowsContainer = document.getElementById('windows-container');
+    const openAppsContainer = document.getElementById('open-apps-container');
+    const startMenu = document.getElementById('start-menu');
+
+    apps.forEach(app => {
+        const iconEl = document.createElement('div');
+        iconEl.className = 'desktop-icon';
+        iconEl.innerHTML = `<i class="${app.icon}" ${app.iconColor ? `style="color: #22d3ee;"` : ''}></i><span>${app.name}</span>`;
+        iconEl.onclick = () => openApp(app.id);
+        desktopEl.appendChild(iconEl);
+
+        const menuItem = document.createElement('button');
+        menuItem.className = 'flex flex-col items-center gap-1.5 p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-xs text-slate-200 transition-colors';
+        menuItem.innerHTML = `<i class="${app.icon} text-lg ${app.iconColor || 'text-orange-400'}"></i><span>${app.name}</span>`;
+        menuItem.onclick = () => {
+            openApp(app.id);
+            startMenu.classList.remove('active');
+        };
+        startMenuGrid.appendChild(menuItem);
+    });
+
+    document.getElementById('start-btn').onclick = (e) => {
+        e.stopPropagation();
+        startMenu.classList.toggle('active');
+    };
+    document.addEventListener('click', (e) => {
+        if (!startMenu.contains(e.target) && !e.target.closest('#start-btn')) {
+            startMenu.classList.remove('active');
+        }
+    });
+
+    function openApp(appId) {
+        const app = apps.find(a => a.id === appId);
+        if (!app) return;
+
+        if (openWindows.has(appId)) {
+            const win = openWindows.get(appId);
+            win.classList.remove('minimized');
+            focusWindow(appId);
+            return;
+        }
+
+        const win = document.createElement('div');
+        win.className = 'window';
+        win.id = `win-${app.id}`;
+        const offset = (openWindows.size % 5) * 28;
+        win.style.width = `${Math.min(app.width, window.innerWidth - 40)}px`;
+        win.style.height = `${Math.min(app.height, window.innerHeight - 90)}px`;
+        win.style.top = `${Math.max(16, 48 + offset)}px`;
+        win.style.left = `${Math.max(16, 80 + offset)}px`;
+        win.style.zIndex = ++zIndexCounter;
+
+        win.innerHTML = `
+            <div class="window-header">
+                <div class="flex items-center gap-2 text-sm font-medium text-white">
+                    <i class="${app.icon} text-orange-400"></i>
+                    <span>${app.name}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button class="w-6 h-6 rounded hover:bg-white/10 text-slate-300 text-xs" onclick="minimizeApp('${app.id}')" title="Minimize"><i class="fa-solid fa-minus"></i></button>
+                    <button class="w-6 h-6 rounded hover:bg-white/10 text-slate-300 text-xs" onclick="maximizeApp('${app.id}')" title="Maximize"><i class="fa-regular fa-square"></i></button>
+                    <button class="w-6 h-6 rounded hover:bg-red-500/30 text-slate-300 hover:text-red-300 text-xs" onclick="closeApp('${app.id}')" title="Close"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+            <div class="window-content">${app.content}</div>
+        `;
+
+        win.addEventListener('mousedown', () => focusWindow(app.id));
+        makeDraggable(win, win.querySelector('.window-header'));
+
+        windowsContainer.appendChild(win);
+        openWindows.set(app.id, win);
+
+        if (app.id === 'notes') window.initNotes();
+        if (app.id === 'cloud-gaming') updateCloudProxyIndicator();
+        renderTaskbarApps();
+        focusWindow(app.id);
+    }
+
+    function focusWindow(appId) {
+        const win = openWindows.get(appId);
+        if (!win) return;
+        win.style.zIndex = ++zIndexCounter;
+        document.querySelectorAll('#open-apps-container .taskbar-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.appId === appId);
+        });
+    }
+
+    window.minimizeApp = (appId) => {
+        const win = openWindows.get(appId);
+        if (win) win.classList.add('minimized');
+    };
+
+    window.maximizeApp = (appId) => {
+        const win = openWindows.get(appId);
+        if (win) win.classList.toggle('maximized');
+    };
+
+    window.closeApp = (appId) => {
+        const win = openWindows.get(appId);
+        if (win) win.remove();
+        openWindows.delete(appId);
+        renderTaskbarApps();
+    };
+
+    window.closeAllWindows = () => {
+        openWindows.forEach(win => win.remove());
+        openWindows.clear();
+        renderTaskbarApps();
+    };
+
+    function renderTaskbarApps() {
+        openAppsContainer.innerHTML = '';
+        openWindows.forEach((win, appId) => {
+            const app = apps.find(a => a.id === appId);
+            if (!app) return;
+            const btn = document.createElement('button');
+            btn.className = 'taskbar-btn';
+            btn.dataset.appId = appId;
+            btn.innerHTML = `<i class="${app.icon} text-orange-400"></i><span class="hidden sm:inline">${app.name}</span>`;
+            btn.onclick = () => {
+                if (win.classList.contains('minimized')) {
+                    win.classList.remove('minimized');
+                    focusWindow(appId);
+                } else {
+                    minimizeApp(appId);
+                }
+            };
+            openAppsContainer.appendChild(btn);
+        });
+    }
+
+    function makeDraggable(win, handle) {
+        let isDragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+        handle.addEventListener('mousedown', (e) => {
+            if (e.target.closest('button') || win.classList.contains('maximized')) return;
+            isDragging = true;
+            startX = e.clientX;
+            startY = e.clientY;
+            origLeft = win.offsetLeft;
+            origTop = win.offsetTop;
+            focusWindow(win.id.replace('win-', ''));
+        });
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            win.style.left = `${Math.max(0, origLeft + (e.clientX - startX))}px`;
+            win.style.top = `${Math.max(0, origTop + (e.clientY - startY))}px`;
+        });
+        document.addEventListener('mouseup', () => { isDragging = false; });
+    }
+
+    // --- Playful 5-Second Boot-Up Animation ---
+    let bootFinished = false;
+    let bootAppLaunched = false;
+    let bootRafId = null;
+
+    function finishBootOverlay() {
+        if (bootFinished) return;
+        bootFinished = true;
+        if (bootRafId) cancelAnimationFrame(bootRafId);
+
+        if (!bootAppLaunched) {
+            bootAppLaunched = true;
+            openApp('invisa');
+        }
+
+        const overlay = document.getElementById('boot-overlay');
+        if (overlay) {
+            overlay.classList.add('done');
+            setTimeout(() => {
+                overlay.remove();
+            }, 380);
+        }
+    }
+
+    window.skipBootAnimation = function() {
+        finishBootOverlay();
+    };
+
+    (function runBootAnimation() {
+        const bootCanvas = document.getElementById('boot-canvas');
+        const overlay = document.getElementById('boot-overlay');
+        if (!bootCanvas || !overlay) {
+            bootAppLaunched = true;
+            openApp('invisa');
+            return;
+        }
+
+        const bctx = bootCanvas.getContext('2d');
+        const labelEl = document.getElementById('boot-label');
+
+        function sizeBootCanvas() {
+            bootCanvas.width = window.innerWidth;
+            bootCanvas.height = window.innerHeight;
+        }
+        sizeBootCanvas();
+        window.addEventListener('resize', sizeBootCanvas);
+
+        const totalDuration = 5000;
+        const startTime = performance.now();
+
+        const bootStars = Array.from({ length: 130 }, () => {
+            const angle = Math.random() * Math.PI * 2;
+            const maxR = Math.hypot(window.innerWidth, window.innerHeight) * 0.58;
+            const radius = 30 + Math.random() * maxR;
+            return {
+                angle,
+                radius,
+                baseRadius: radius,
+                size: 1.2 + Math.random() * 2.6,
+                twinkleOffset: Math.random() * Math.PI * 2,
+                twinkleSpeed: 0.004 + Math.random() * 0.006,
+                color: Math.random() > 0.75 ? '#38bdf8' : (Math.random() > 0.5 ? '#fde68a' : '#ffffff')
+            };
+        });
+
+        const sparks = Array.from({ length: 36 }, (_, i) => {
+            const angle = (i / 36) * Math.PI * 2 + (Math.random() - 0.5) * 0.15;
+            return {
+                angle,
+                speed: 4 + Math.random() * 11,
+                size: 3 + Math.random() * 5,
+                color: i % 3 === 0 ? '#f97316' : (i % 3 === 1 ? '#38bdf8' : '#fbbf24')
+            };
+        });
+
+        function drawComicStarburst(cx, cy, outerR, innerR, points, rotation, color) {
+            bctx.save();
+            bctx.translate(cx, cy);
+            bctx.rotate(rotation);
+            bctx.beginPath();
+            for (let i = 0; i < points * 2; i++) {
+                const r = i % 2 === 0 ? outerR : innerR;
+                const a = (i * Math.PI) / points;
+                const x = Math.cos(a) * r;
+                const y = Math.sin(a) * r;
+                if (i === 0) bctx.moveTo(x, y);
+                else bctx.lineTo(x, y);
+            }
+            bctx.closePath();
+            bctx.fillStyle = color;
+            bctx.fill();
+            bctx.restore();
+        }
+
+        function frame(now) {
+            if (bootFinished) return;
+            const elapsed = now - startTime;
+            const t = Math.min(elapsed / totalDuration, 1);
+            const cx = bootCanvas.width / 2;
+            const cy = bootCanvas.height / 2;
+
+            bctx.clearRect(0, 0, bootCanvas.width, bootCanvas.height);
+
+            const p1End = 0.24;
+            const p2End = 0.72;
+            const p3End = 0.86;
+
+            for (const s of bootStars) {
+                let r = s.baseRadius;
+                let a = s.angle;
+                let stretch = 1;
+
+                if (elapsed > totalDuration * p1End && elapsed <= totalDuration * p3End) {
+                    const pullProgress = elapsed <= totalDuration * p2End
+                        ? (elapsed - totalDuration * p1End) / (totalDuration * (p2End - p1End))
+                        : 1;
+                    const squeezeProgress = elapsed > totalDuration * p2End
+                        ? (elapsed - totalDuration * p2End) / (totalDuration * (p3End - p2End))
+                        : 0;
+
+                    const eased = pullProgress * pullProgress;
+                    r = Math.max(4, s.baseRadius * (1 - eased * 0.92) * (1 - squeezeProgress * 0.85));
+                    a = s.angle + eased * 4.8 + squeezeProgress * 1.4;
+                    stretch = 1 + eased * 2.4;
+                } else if (elapsed > totalDuration * p3End) {
+                    const boom = (elapsed - totalDuration * p3End) / (totalDuration * (1 - p3End));
+                    r = s.baseRadius * (0.08 + boom * 1.6);
+                    a = s.angle + 6.2;
+                }
+
+                const sx = cx + Math.cos(a) * r;
+                const sy = cy + Math.sin(a) * r;
+                const twinkle = 0.45 + 0.55 * Math.sin(now * s.twinkleSpeed + s.twinkleOffset);
+
+                bctx.save();
+                bctx.translate(sx, sy);
+                bctx.rotate(a + Math.PI / 2);
+                bctx.globalAlpha = elapsed > totalDuration * p3End ? Math.max(0, 1 - (elapsed - totalDuration * p3End) / 700) : twinkle;
+                bctx.fillStyle = s.color;
+                bctx.beginPath();
+                bctx.ellipse(0, 0, s.size * 0.65, s.size * stretch, 0, 0, Math.PI * 2);
+                bctx.fill();
+                bctx.restore();
+            }
+
+            if (elapsed > totalDuration * p1End && elapsed <= totalDuration * p3End) {
+                if (labelEl) labelEl.textContent = elapsed <= totalDuration * p2End ? 'Pulling in stars...' : 'Squeezing core...';
+
+                const popIn = Math.min(1, (elapsed - totalDuration * p1End) / 360);
+                const squeeze = elapsed > totalDuration * p2End
+                    ? (elapsed - totalDuration * p2End) / (totalDuration * (p3End - p2End))
+                    : 0;
+
+                const scale = popIn * (1 - squeeze * 0.72);
+                const coreRadius = Math.max(4, 38 * scale);
+                const ringRadius = Math.max(8, 52 * scale);
+
+                for (let i = 0; i < 3; i++) {
+                    const phase = ((now * 0.0014 + i / 3) % 1);
+                    const pulseRadius = coreRadius + (1 - phase) * 85 * Math.max(0.25, scale);
+                    const pulseAlpha = phase * (1 - phase) * 1.4 * (1 - squeeze * 0.6);
+                    bctx.save();
+                    bctx.strokeStyle = `rgba(251, 191, 36, ${Math.max(0, pulseAlpha)})`;
+                    bctx.lineWidth = 2;
+                    bctx.beginPath();
+                    bctx.arc(cx, cy, pulseRadius, 0, Math.PI * 2);
+                    bctx.stroke();
+                    bctx.restore();
+                }
+
+                bctx.save();
+                bctx.shadowColor = 'rgba(249, 115, 22, 0.85)';
+                bctx.shadowBlur = 14;
+                bctx.strokeStyle = 'rgba(249, 115, 22, 0.92)';
+                bctx.lineWidth = 3;
+                bctx.beginPath();
+                bctx.arc(cx, cy, ringRadius, 0, Math.PI * 2);
+                bctx.stroke();
+
+                bctx.shadowBlur = 6;
+                bctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+                bctx.lineWidth = 1.5;
+                bctx.beginPath();
+                bctx.arc(cx, cy, Math.max(5, coreRadius + 4), 0, Math.PI * 2);
+                bctx.stroke();
+                bctx.restore();
+
+                bctx.save();
+                bctx.fillStyle = '#020617';
+                bctx.beginPath();
+                bctx.arc(cx, cy, coreRadius, 0, Math.PI * 2);
+                bctx.fill();
+                bctx.lineWidth = 2.5;
+                bctx.strokeStyle = '#fbbf24';
+                bctx.stroke();
+                bctx.restore();
+            } else if (elapsed <= totalDuration * p1End) {
+                if (labelEl) labelEl.textContent = 'Scanning starfield...';
+            }
+
+            if (elapsed > totalDuration * p3End) {
+                if (labelEl) labelEl.textContent = 'Launching Phoenix OS!';
+                const boom = Math.min(1, (elapsed - totalDuration * p3End) / (totalDuration * (1 - p3End)));
+
+                if (!bootAppLaunched && boom >= 0.2) {
+                    bootAppLaunched = true;
+                    openApp('invisa');
+                }
+
+                bctx.save();
+                bctx.strokeStyle = `rgba(249, 115, 22, ${1 - boom})`;
+                bctx.lineWidth = 14 * (1 - boom * 0.7);
+                bctx.beginPath();
+                bctx.arc(cx, cy, 30 + boom * Math.max(cx, cy) * 1.1, 0, Math.PI * 2);
+                bctx.stroke();
+                bctx.restore();
+
+                drawComicStarburst(cx, cy, 90 + boom * 240, 34 + boom * 85, 12, boom * 0.9, `rgba(249, 115, 22, ${(1 - boom) * 0.85})`);
+                drawComicStarburst(cx, cy, 55 + boom * 140, 20 + boom * 45, 8, -boom * 1.2, `rgba(251, 191, 36, ${(1 - boom) * 0.9})`);
+
+                for (const sp of sparks) {
+                    const dist = boom * sp.speed * 42;
+                    const x = cx + Math.cos(sp.angle) * dist;
+                    const y = cy + Math.sin(sp.angle) * dist;
+                    bctx.globalAlpha = Math.max(0, 1 - boom);
+                    bctx.fillStyle = sp.color;
+                    bctx.beginPath();
+                    bctx.arc(x, y, sp.size * (1 - boom * 0.5), 0, Math.PI * 2);
+                    bctx.fill();
+                }
+                bctx.globalAlpha = 1;
+
+                if (boom < 0.45) {
+                    const flashAlpha = (1 - boom / 0.45) * 0.55;
+                    bctx.fillStyle = `rgba(255, 251, 235, ${flashAlpha})`;
+                    bctx.fillRect(0, 0, bootCanvas.width, bootCanvas.height);
+                }
+            }
+
+            if (t < 1) {
+                bootRafId = requestAnimationFrame(frame);
+            } else {
+                finishBootOverlay();
+            }
+        }
+
+        bootRafId = requestAnimationFrame(frame);
+    })();
+</script>
+</body>
+</html>
